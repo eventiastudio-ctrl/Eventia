@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { estadoEmision, lotes, nombreArchivo, normalizarFolio, resumirDestinatarios, textoAsistencia, unirResultados } from './constancias';
+import { codigoDeFuncion, estadoEmision, lotes, textoErrorPdf, nombreArchivo, normalizarFolio, resumirDestinatarios, textoAsistencia, unirResultados } from './constancias';
 
 const AHORA = new Date('2026-11-23T18:00:00Z');
 
@@ -65,5 +65,36 @@ describe('nombreArchivo', () => {
   it('sin acentos ni signos', () => {
     expect(nombreArchivo('gafete', 'Semana Cultural «Mérida» 2026')).toBe('gafete-semana-cultural-merida-2026.pdf');
     expect(nombreArchivo('constancia', '')).toBe('constancia.pdf');
+  });
+});
+
+describe('codigoDeFuncion · por qué falló la Edge Function', () => {
+  const respuesta = (estado: number, cuerpo: unknown) =>
+    new Response(typeof cuerpo === 'string' ? cuerpo : JSON.stringify(cuerpo), { status: estado });
+
+  it('usa el código que devuelve la función', async () => {
+    expect(await codigoDeFuncion({ context: respuesta(403, { error: 'SIN_PERMISO' }) })).toBe('SIN_PERMISO');
+  });
+  it('401 del gateway (sin campo error) → SESION_RECHAZADA, no «sin conexión»', async () => {
+    expect(await codigoDeFuncion({ context: respuesta(401, { msg: 'Invalid JWT' }) })).toBe('SESION_RECHAZADA');
+  });
+  it('404 → la función no está desplegada', async () => {
+    expect(await codigoDeFuncion({ context: respuesta(404, { message: 'Requested function was not found' }) })).toBe(
+      'FUNCION_NO_DESPLEGADA',
+    );
+  });
+  it('otro estado sin código → HTTP_<estado>', async () => {
+    expect(await codigoDeFuncion({ context: respuesta(546, 'WORKER_LIMIT') })).toBe('HTTP_546');
+  });
+  it('sin respuesta (red caída) → SIN_CONEXION', async () => {
+    expect(await codigoDeFuncion(new Error('Failed to fetch'))).toBe('SIN_CONEXION');
+  });
+});
+
+describe('textoErrorPdf', () => {
+  it('traduce los códigos conocidos y nunca queda vacío', () => {
+    expect(textoErrorPdf('FUNCION_NO_DESPLEGADA')).toMatch(/desplegad/i);
+    expect(textoErrorPdf('SESION_RECHAZADA')).toMatch(/sesión/i);
+    expect(textoErrorPdf('CODIGO_RARO')).toContain('CODIGO_RARO');
   });
 });

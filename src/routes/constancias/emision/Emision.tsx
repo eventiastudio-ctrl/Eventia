@@ -3,7 +3,7 @@ import { rpc } from '../../../lib/api/rpc';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { estadoEmision, generarPdfs, resumirDestinatarios, textoAsistencia, descargarFondo, descargarPdf } from '../../../lib/constancias';
+import { estadoEmision, generarPdfs, textoErrorPdf, resumirDestinatarios, textoAsistencia, descargarFondo, descargarPdf } from '../../../lib/constancias';
 import { traducirError } from '../../../lib/errores';
 import { formatearFechaHora } from '../../../lib/fechas';
 import { fechaLarga, textoConcepto } from '../../../lib/compartido/composicion';
@@ -42,6 +42,11 @@ export function Emision(p: {
   const marcables = lista.filter((d) => d.elegible && !d.folio);
   const pendientesPdf = lista.filter((d) => d.folio && !d.archivo_listo).map((d) => d.folio!);
 
+  /** Causas distintas de los fallos, para que no quede un «inténtalo más tarde» sin explicación. */
+  function motivos(fallidas: { error: string }[]) {
+    return [...new Set(fallidas.map((f) => textoErrorPdf(f.error)))].join('; ');
+  }
+
   async function refrescar() {
     await cliente.invalidateQueries({ queryKey: ['destinatarios', p.objetivo] });
   }
@@ -73,7 +78,7 @@ export function Emision(p: {
     await refrescar();
     const partes = [`Se emitieron ${nuevas.length} ${nuevas.length === 1 ? 'constancia' : 'constancias'}.`];
     if (r.generadas.length) partes.push(`${r.generadas.length} PDF listos.`);
-    if (r.fallidas.length) setError(`${r.fallidas.length} PDF no se generaron. Usa «Generar PDF pendientes» para reintentar.`);
+    if (r.fallidas.length) setError(`${r.fallidas.length} PDF no se generaron (${motivos(r.fallidas)}). Usa «Generar PDF pendientes» para reintentar.`);
     setExito(partes.join(' '));
   }
 
@@ -84,7 +89,7 @@ export function Emision(p: {
     setTrabajando('');
     await refrescar();
     if (r.generadas.length) setExito(`${r.generadas.length} PDF listos.`);
-    if (r.fallidas.length) setError(`${r.fallidas.length} PDF siguen sin generarse. Inténtalo más tarde.`);
+    if (r.fallidas.length) setError(`${r.fallidas.length} PDF siguen sin generarse (${motivos(r.fallidas)}).`);
   }
 
   async function vistaPrevia() {

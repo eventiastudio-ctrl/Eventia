@@ -65,17 +65,40 @@ export function unirResultados(partes: readonly ResultadoGeneracion[]): Resultad
 /** Lote por llamada a la Edge Function (ella acepta hasta 50). */
 export const LOTE_PDF = 25;
 
-async function codigoDeFuncion(error: unknown): Promise<string> {
+/** Por qué falló la llamada a la Edge Function. Antes todo lo que no traía `error` en el cuerpo
+ *  (un 401 del gateway, un 404 de función no desplegada, un 546 por memoria) se mostraba como
+ *  «sin conexión» y ocultaba la causa real. */
+export async function codigoDeFuncion(error: unknown): Promise<string> {
   const contexto = (error as { context?: unknown }).context;
-  if (contexto instanceof Response) {
-    try {
-      const cuerpo = (await contexto.json()) as { error?: unknown };
-      if (typeof cuerpo.error === 'string') return cuerpo.error;
-    } catch {
-      /* sin cuerpo JSON */
-    }
+  if (!(contexto instanceof Response)) return 'SIN_CONEXION';
+  try {
+    const cuerpo = (await contexto.clone().json()) as { error?: unknown };
+    if (typeof cuerpo.error === 'string' && /^[A-Z_]+$/.test(cuerpo.error)) return cuerpo.error;
+  } catch {
+    /* sin cuerpo JSON */
   }
-  return 'SIN_CONEXION';
+  if (contexto.status === 401) return 'SESION_RECHAZADA';
+  if (contexto.status === 404) return 'FUNCION_NO_DESPLEGADA';
+  return `HTTP_${contexto.status}`;
+}
+
+const TEXTOS_ERROR_PDF: Record<string, string> = {
+  SIN_CONEXION: 'no hay conexión con el servidor',
+  SESION_RECHAZADA: 'el servidor rechazó tu sesión (cierra sesión y vuelve a entrar)',
+  FUNCION_NO_DESPLEGADA: 'la función generar_constancias no está desplegada en Supabase',
+  SIN_PERMISO: 'no tienes permiso sobre este evento',
+  SIN_SESION: 'falta la sesión',
+  DATOS_INCOMPLETOS: 'datos no válidos',
+  NO_ENCONTRADA: 'la constancia no se encontró',
+  PLANTILLA_NO_DISPONIBLE: 'no se pudo leer la imagen de la plantilla',
+  ERROR_STORAGE: 'no se pudo guardar el PDF en el almacenamiento',
+  ERROR_PDF: 'no se pudo componer el PDF',
+  ERROR_INTERNO: 'error interno del servidor',
+};
+
+/** Texto breve (en español) de un código de fallo de generación, para mostrarlo junto al aviso. */
+export function textoErrorPdf(codigo: string): string {
+  return TEXTOS_ERROR_PDF[codigo] ?? `código ${codigo}`;
 }
 
 /** Llama a `generar_constancias` por lotes (D4). Un lote que falla entero marca sus folios
