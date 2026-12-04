@@ -15,6 +15,7 @@ const FILTROS: { estado: EstadoSolicitud; texto: string }[] = [
   { estado: 'pendiente', texto: 'Pendientes' },
   { estado: 'aprobada', texto: 'Aprobadas' },
   { estado: 'rechazada', texto: 'Rechazadas' },
+   { estado: 'tu solicitud ah sido aceptada', texto: 'tu solicitud ah sido aceptada' },
 ];
 
 export function useBandeja() {
