@@ -1,6 +1,7 @@
 // P28 · Bandeja de solicitudes (RF03; 03 §2). Wireframe: lista (solicitante, organización,
 // evento, fecha), filtro por estado, «Ver detalle». Las pendientes van de la más antigua a la
 // más reciente (se atienden en orden); las resueltas, de la más reciente a la más antigua.
+
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
 import { traducirError } from '../../lib/errores';
@@ -10,7 +11,8 @@ import { AvisoError, useTituloDocumento } from '../cuenta/componentes';
 import { EtiquetaEstado } from '../solicitudes/PantallaMisSolicitudes';
 import { MenuAdmin } from './MenuAdmin';
 import { solicitudesPendientes } from '../../lib/api/solicitudes';
-
+//cambio de prueba
+alert("hola como estas???");
 const FILTROS: { estado: EstadoSolicitud; texto: string }[] = [
   { estado: 'pendiente', texto: 'Pendientes' },
   { estado: 'aprobada', texto: 'Aprobadas' },
